@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>แชทกับวิน</title>
+
+<style>
+body{
+  margin:0;
+  font-family:'Segoe UI',sans-serif;
+  display:flex;
+  flex-direction:column;
+  height:100vh;
+  background:#ffffff;
+}
+
+.header{
+  background:#c71616;
+  color:rgb(255, 255, 255);
+  padding:15px;
+  display:flex;
+  align-items:center;
+}
+
+.header button{
+  background:none;
+  border:none;
+  color:rgb(255, 255, 255);
+  font-size:18px;
+  margin-right:10px;
+  cursor:pointer;
+}
+
+.messages{
+  flex:1;
+  padding:15px;
+  overflow-y:auto;
+}
+
+.msg{
+  background:rgb(21, 185, 84);
+  padding:10px 15px;
+  border-radius:15px;
+  margin-bottom:10px;
+  max-width:70%;
+  box-shadow:0 5px 12px rgba(0,0,0,0.08);
+}
+
+.user{
+  background:#d84f4f;
+  color:rgb(0, 0, 0);
+  margin-left:auto;
+}
+
+.input-area{
+  display:flex;
+  padding:10px;
+  background:rgb(0, 0, 0);
+}
+
+input{
+  flex:1;
+  padding:10px;
+  border-radius:20px;
+  border:1px solid #f82b2b;
+}
+
+button.send{
+  background:#ff0000;
+  border:none;
+  color:rgb(0, 0, 0);
+  border-radius:20px;
+  padding:10px 15px;
+  margin-left:10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+  <button onclick="window.location.href='index.html'">⬅</button>
+  แชทกับวิน
+</div>
+
+<div class="messages" id="messages"></div>
+
+<div class="input-area">
+  <input type="text" id="input" placeholder="พิมพ์ข้อความ...">
+  <button class="send" onclick="send()">ส่ง</button>
+</div>
+
+<script>
+function send(){
+  const input=document.getElementById("input");
+  const box=document.getElementById("messages");
+
+  if(input.value.trim()!=""){
+    const user=document.createElement("div");
+    user.className="msg user";
+    user.innerText=input.value;
+    box.appendChild(user);
+
+    input.value="";
+    box.scrollTop=box.scrollHeight;
+
+    setTimeout(()=>{
+      const reply=document.createElement("div");
+      reply.className="msg";
+      reply.innerText="กำลังไปครับ 👍";
+      box.appendChild(reply);
+      box.scrollTop=box.scrollHeight;
+    },1000);
+  }
+}
+</script>
+
+</body>
+</html>

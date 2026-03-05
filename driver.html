@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>โหมดพี่วิน</title>
+<style>
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  margin: 0;
+  padding: 20px;
+  background-color: #f2f7f2;
+}
+.container { max-width: 420px; margin: auto; }
+.header { text-align: center; color: #bd1a1a; margin-bottom: 20px; }
+.card {
+  background: #ffffff;
+  padding: 20px;
+  border-radius: 24px;
+  box-shadow: 0 8px 20px rgba(255, 255, 255, 0.05);
+  margin-bottom: 20px;
+}
+.title {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: #da2e2e;
+}
+.status-badge {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.wait { background: #f1f5f9; color: #6f89ad; }
+.active { background: #8cff88; color: #c73131; }
+
+.info-box {
+  background: #ffffff;
+  padding: 12px;
+  border-radius: 16px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: #ffffff;
+}
+
+button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 15px;
+  border: none;
+  border-radius: 16px;
+  background: #d84343;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover { background: #c71b1b; }
+
+iframe {
+  width: 100%;
+  height: 250px;
+  border-radius: 18px;
+  margin-top: 15px;
+  border: none;
+}
+
+.back-btn {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  width: auto;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #cf3131;
+  color: white;
+  font-size: 14px;
+}
+</style>
+</head>
+<body>
+
+<button class="back-btn" onclick="goBack()">
+  ⬅ กลับหน้าลูกค้า
+</button>
+
+<div class="container">
+
+  <div class="header">
+    <h2>🛵 โหมดพี่วิน</h2>
+  </div>
+
+  <div class="card">
+    <div class="title">สถานะงาน</div>
+    <div id="rideStatus" class="status-badge wait">รอลูกค้า...</div>
+
+    <div id="rideDetails" class="info-box" style="display:none;"></div>
+
+    <button id="acceptBtn" onclick="acceptRide()" style="display:none;">
+      รับงาน
+    </button>
+
+    <button id="finishBtn" onclick="finishRide()" style="display:none;">
+      ✅ รับเงินแล้ว / จบงาน
+    </button>
+
+    <div id="mapContainer"></div>
+  </div>
+
+  <div class="card">
+    <div class="title">สถานะการชำระเงิน</div>
+    <div id="paymentStatus" class="status-badge wait">-</div>
+  </div>
+
+</div>
+
+<script>
+
+let mapLoaded = false;
+
+function goBack(){
+  window.location.href = "index.html";
+}
+
+function checkRide() {
+
+  const ride = JSON.parse(localStorage.getItem("newRide"));
+
+  if (ride && ride.status === "waiting") {
+
+    rideStatus.innerText = "มีงานเข้า";
+    rideStatus.className = "status-badge active";
+
+    rideDetails.style.display = "block";
+    rideDetails.innerHTML =
+      "📍 จุดรับ: " + ride.pickupText +
+      "<br>🏁 จุดส่ง: " + ride.dropoffText;
+
+    acceptBtn.style.display = "block";
+    finishBtn.style.display = "none";
+    mapContainer.innerHTML = "";
+    mapLoaded = false;
+  }
+
+  else if (ride && ride.status === "accepted") {
+
+    rideStatus.innerText = "กำลังไปรับลูกค้า";
+    rideStatus.className = "status-badge active";
+
+    acceptBtn.style.display = "none";
+    finishBtn.style.display = "block";
+
+    if (!mapLoaded) {
+
+      let mapUrl = `https://www.google.com/maps?q=${ride.pickupCoords[0]},${ride.pickupCoords[1]}&output=embed`;
+
+      mapContainer.innerHTML = `<iframe src="${mapUrl}"></iframe>`;
+      mapLoaded = true;
+    }
+  }
+
+  else {
+
+    rideStatus.innerText = "รอลูกค้า...";
+    rideStatus.className = "status-badge wait";
+    rideDetails.style.display = "none";
+    acceptBtn.style.display = "none";
+    finishBtn.style.display = "none";
+    mapContainer.innerHTML = "";
+    mapLoaded = false;
+  }
+}
+
+function acceptRide() {
+
+  let ride = JSON.parse(localStorage.getItem("newRide"));
+  if (!ride) return;
+
+  ride.status = "accepted";
+  localStorage.setItem("newRide", JSON.stringify(ride));
+
+  alert("รับงานแล้ว 🚲");
+}
+
+function finishRide() {
+
+  let ride = JSON.parse(localStorage.getItem("newRide"));
+  if (!ride) return;
+
+  ride.paid = true;
+  ride.status = "completed";
+  localStorage.setItem("newRide", JSON.stringify(ride));
+
+  alert("จบงานแล้ว ✅");
+
+  // ล้างงานหลัง 2 วิ
+  setTimeout(()=>{
+    localStorage.removeItem("newRide");
+    location.reload();
+  },2000);
+}
+
+function checkPayment() {
+
+  const ride = JSON.parse(localStorage.getItem("newRide"));
+
+  if (ride) {
+    if (ride.paid) {
+      paymentStatus.innerText = "ชำระแล้ว ✅";
+      paymentStatus.className = "status-badge active";
+    } else {
+      paymentStatus.innerText = "ยังไม่ชำระ ❌";
+      paymentStatus.className = "status-badge wait";
+    }
+  } else {
+    paymentStatus.innerText = "-";
+    paymentStatus.className = "status-badge wait";
+  }
+}
+
+setInterval(() => {
+  checkRide();
+  checkPayment();
+}, 1000);
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>เรียกวินใน มทร.ธัญบุรี</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.css"/>
+
+<style>
+body { font-family: Arial, sans-serif; text-align: center; margin: 0; background: #f6fef9; }
+h1 { margin-top: 20px; color: #a10000; }
+button {
+  padding: 10px 20px;
+  font-size: 15px;
+  background-color: #10bb1e;
+  color: rgb(255, 255, 255);
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  margin: 8px;
+}
+input {
+  width: 80%;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #ff0000;
+  margin: 5px;
+}
+#map { height: 400px; width: 90%; margin: 20px auto; border-radius: 20px; }
+
+.status-container {
+  width: 90%; max-width: 450px; margin: 20px auto;
+  display: flex; flex-direction: column; gap: 15px;
+}
+.card {
+  padding: 15px 20px;
+  border-radius: 18px;
+  background: rgb(29, 175, 49);
+  box-shadow: 0 8px 20px rgba(255, 255, 255, 0.08);
+  font-weight: bold;
+  opacity: 0;
+  transform: translateY(15px);
+  transition: all 0.5s ease;
+}
+.card.show { opacity: 1; transform: translateY(0); }
+.card.done { background: #c41818; color: rgb(255, 255, 255); }
+
+.driver-actions {
+  display: none;
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 1000;
+}
+.driver-actions button {
+  width: 55px; height: 55px;
+  border-radius: 50%;
+  font-size: 22px;
+  box-shadow: 0 6px 15px rgba(255, 21, 21, 0.2);
+}
+</style>
+</head>
+
+<body>
+
+<h1>🚲 เรียกวินใน มหาวิทยาลัยเทคโนโลยีราชมงคลธัญบุรี</h1>
+
+<input type="text" id="pickupInput" placeholder="📍 จุดรับ">
+<input type="text" id="dropoffInput" placeholder="🏁 จุดส่ง">
+
+<br>
+<button onclick="callWin()">🤚เรียกวิน</button>
+
+<a href="driver.html">
+  <button style="background-color:#d81e1e;">🛴 เข้าโหมดพี่วิน</button>
+</a>
+
+<div id="map"></div>
+
+<div class="status-container">
+  <div class="card" id="card1">🔄 กำลังหาวิน...</div>
+  <div class="card" id="card2">✅ รับงานแล้ว</div>
+  <div class="card" id="card3">🛴 วินกำลังเดินทาง</div>
+  <div class="card" id="card4">📍 ใกล้ถึงแล้ว</div>
+  <div class="card" id="card5">✔ ถึงแล้ว</div>
+</div>
+
+<div class="driver-actions" id="driverActions">
+  <button onclick="callDriver()">📞</button>
+  <button onclick="goToChat()">💬</button>
+  <button onclick="goToPayment()">💳</button>
+</div>
+
+<audio id="acceptSound" src="accept.mp3"></audio>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.js"></script>
+
+<script> let map; let routingControl; 
+let pickupCoords = null; 
+let dropoffCoords = null; 
+let rideStatusChecker = null; 
+let alreadyPlayed = false; 
+let statusStarted = false; 
+const campusBounds = L.latLngBounds( 
+    [14.0300, 100.7150], 
+    [14.0450, 100.7350]
+); 
+const locations = { 
+    "ตึกวิศวกรรมศาสตร์": [14.0378, 100.7248], 
+    "ตึกบริหารธุรกิจ": [14.0365, 100.7239], 
+    "ตึกวิทยาศาสตร์": [14.0385, 100.7260], 
+    "หอพักนักศึกษา": [14.0338, 100.7215], 
+    "โรงอาหารกลาง": [14.0372, 100.7242], 
+    "สนามฟุตบอล": [14.0395, 100.7280], 
+    "หน้ามหาวิทยาลัย": [14.0355, 100.7180] 
+};
+
+window.onload = function () {
+  map = L.map('map').setView([14.0370, 100.7240], 16);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+  loadExistingRide();
+};
+
+function callWin() {
+
+  const rideData = {
+    pickupText: pickupInput.value,
+    dropoffText: dropoffInput.value,
+    pickupCoords: [14.0378, 100.7248],
+    dropoffCoords: [14.0355, 100.7180],
+    status: "waiting",
+    paid: false
+  };
+
+  localStorage.setItem("newRide", JSON.stringify(rideData));
+  location.reload();
+}
+
+function loadExistingRide() {
+
+  const ride = JSON.parse(localStorage.getItem("newRide"));
+  if (!ride) return;
+
+  routingControl = L.Routing.control({
+    waypoints: [
+      L.latLng(...ride.pickupCoords),
+      L.latLng(...ride.dropoffCoords)
+    ],
+    addWaypoints: false,
+    draggableWaypoints: false,
+    routeWhileDragging: false
+  }).addTo(map);
+
+  // แสดงแค่กำลังหาวินก่อน
+  card1.classList.add("show");
+
+  rideStatusChecker = setInterval(() => {
+
+    const updatedRide = JSON.parse(localStorage.getItem("newRide"));
+    if (!updatedRide) return;
+
+    // 🔥 รอวินกดรับก่อน
+    if (updatedRide.status === "accepted" && !statusStarted) {
+
+      statusStarted = true;
+
+      // 🔊 เล่นเสียงตอนรับงาน
+      const sound = document.getElementById("acceptSound");
+      sound.currentTime = 0;
+      sound.play().catch(()=>{});
+
+      card1.classList.add("done");
+      card2.classList.add("show");
+
+      setTimeout(()=>{
+        card2.classList.add("done");
+        card3.classList.add("show");
+      },2000);
+
+      setTimeout(()=>{
+        card3.classList.add("done");
+        card4.classList.add("show");
+      },4000);
+
+      setTimeout(()=>{
+        card4.classList.add("done");
+        card5.classList.add("show");
+        driverActions.style.display="flex";
+      },6000);
+    }
+
+    if (updatedRide.paid === true) {
+      alert("ลูกค้าชำระเงินเรียบร้อยแล้ว ✅");
+      clearInterval(rideStatusChecker);
+    }
+
+  },1000);
+}
+
+function callDriver(){ window.location.href="tel:0812345678"; }
+function goToChat(){ window.location.href="chat.html"; }
+function goToPayment(){ window.location.href="payment.html"; }
+
+</script>
+
+</body>
+</html>
